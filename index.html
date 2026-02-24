@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>대출 원리금 계산기</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2e47;
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --accent-glow: rgba(59,130,246,0.18);
+    --text: #e8edf5;
+    --text-muted: #6b7fa3;
+    --text-dim: #3d5078;
+    --positive: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Noto Sans KR', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -40%;
+    left: -20%;
+    width: 80%;
+    height: 80%;
+    background: radial-gradient(ellipse, rgba(59,130,246,0.07) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── Header ── */
+  header {
+    margin-bottom: 48px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(59,130,246,0.12);
+    border: 1px solid rgba(59,130,246,0.25);
+    border-radius: 100px;
+    padding: 4px 14px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent2);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #e8edf5 0%, #6b7fa3 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    margin-top: 10px;
+    color: var(--text-muted);
+    font-size: 15px;
+    font-weight: 300;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(59,130,246,0.4), transparent);
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title svg {
+    width: 14px; height: 14px;
+    color: var(--accent);
+  }
+
+  /* ── Method Toggle ── */
+  .method-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+    margin-bottom: 24px;
+    gap: 4px;
+  }
+
+  .method-btn {
+    padding: 10px 8px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  .method-btn.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(59,130,246,0.35);
+  }
+
+  /* ── Form Fields ── */
+  .field {
+    margin-bottom: 18px;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .input-wrap input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 56px 12px 16px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -moz-appearance: textfield;
+  }
+
+  .input-wrap input::placeholder {
+    color: var(--text-dim);
+    opacity: 0.5;
+  }
+
+  .input-wrap input::-webkit-outer-spin-button,
+  .input-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .unit {
+    position: absolute;
+    right: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    pointer-events: none;
+    font-family: var(--sans);
+    z-index: 10;
+  }
+
+  /* ── Calculate Button ── */
+  .calc-btn {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .calc-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0);
+    transition: background 0.15s;
+  }
+
+  .calc-btn:hover::after { background: rgba(255,255,255,0.08); }
+  .calc-btn:active { transform: scale(0.98); }
+
+  /* ── Summary Cards ── */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 600px) {
+    .summary-grid { grid-template-columns: 1fr; }
+  }
+
+  .summary-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .summary-card.accent-card {
+    background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(6,182,212,0.08));
+    border-color: rgba(59,130,246,0.3);
+  }
+
+  .summary-card-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .summary-card-value {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+
+  .summary-card.accent-card .summary-card-value {
+    color: var(--accent2);
+  }
+
+  .summary-card-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* ── Table ── */
+  .table-wrap {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .table-container {
+    overflow-x: auto;
+  }
+
+  .table-container::-webkit-scrollbar { height: 4px; }
+  .table-container::-webkit-scrollbar-track { background: transparent; }
+  .table-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .table-header-row {
+    display: grid;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 0;
+    min-width: 600px;
+  }
+
+  .table-header-row.equal { grid-template-columns: 60px 1fr 1fr 1fr 1fr; }
+  .table-header-row.bullet { grid-template-columns: 60px 1fr 1fr 1fr; }
+
+  .table-body {
+    max-height: 420px;
+    overflow-y: auto;
+    min-width: 600px;
+  }
+
+  .table-body::-webkit-scrollbar { width: 4px; }
+  .table-body::-webkit-scrollbar-track { background: transparent; }
+  .table-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .th, .td {
+    padding: 10px 14px;
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .th:first-child, .td:first-child { text-align: center; }
+
+  .th {
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-size: 10px;
+  }
+
+  .table-row {
+    display: grid;
+    border-bottom: 1px solid rgba(31,46,71,0.5);
+    transition: background 0.15s;
+  }
+
+  .table-row:last-child { border-bottom: none; }
+  .table-row:hover { background: rgba(59,130,246,0.04); }
+  .table-row.equal { grid-template-columns: 60px 1fr 1fr 1fr 1fr; }
+  .table-row.bullet { grid-template-columns: 60px 1fr 1fr 1fr; }
+
+  .td {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .td:first-child {
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+
+  .td.principal { color: #e8edf5; }
+  .td.interest { color: var(--warning); }
+  .td.total { color: var(--accent2); }
+  .td.remaining { color: var(--text-muted); }
+
+  /* ── Empty State ── */
+  .empty-state {
+    text-align: center;
+    padding: 64px 24px;
+    color: var(--text-dim);
+  }
+
+  .empty-state svg {
+    width: 48px; height: 48px;
+    margin-bottom: 16px;
+    opacity: 0.4;
+  }
+
+  .empty-state p { font-size: 14px; }
+
+  /* ── Result Panel Header ── */
+  .result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .method-label {
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(59,130,246,0.15);
+    border: 1px solid rgba(59,130,246,0.2);
+    color: var(--accent);
+    padding: 3px 10px;
+    border-radius: 100px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── Chart bar ── */
+  .ratio-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface2);
+    margin-top: 8px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .ratio-bar-principal {
+    background: var(--accent);
+    transition: width 0.6s ease;
+  }
+
+  .ratio-bar-interest {
+    background: var(--warning);
+    transition: width 0.6s ease;
+  }
+
+  /* Animate rows in */
+  @keyframes rowIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .table-row { animation: rowIn 0.15s ease both; }
+
+  /* ── Stagger delays ── */
+  .summary-card:nth-child(1) { animation: cardIn 0.4s 0.0s ease both; }
+  .summary-card:nth-child(2) { animation: cardIn 0.4s 0.1s ease both; }
+  .summary-card:nth-child(3) { animation: cardIn 0.4s 0.2s ease both; }
+
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="badge">Bank Loan Calculator</div>
+    <h1>대출 원리금 계산기</h1>
+    <p class="subtitle">회차별 원금 · 이자 상세 내역을 확인하세요</p>
+  </header>
+
+  <div class="layout">
+    <!-- Input Panel -->
+    <div class="panel">
+      <div class="panel-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        대출 조건 입력
+      </div>
+
+      <!-- 상환 방식 -->
+      <div class="field">
+        <label>상환 방식</label>
+        <div class="method-toggle">
+          <button class="method-btn active" id="btn-equal" onclick="setMethod('equal')">
+            원리금균등<br>상환
+          </button>
+          <button class="method-btn" id="btn-bullet" onclick="setMethod('bullet')">
+            원금일시<br>상환
+          </button>
+        </div>
+      </div>
+
+      <!-- 대출 원금 -->
+      <div class="field">
+        <label>대출 원금</label>
+        <div class="input-wrap">
+          <input type="number" id="principal" placeholder="100,000,000" min="1">
+          <span class="unit">원</span>
+        </div>
+      </div>
+
+      <!-- 대출 기간 -->
+      <div class="field">
+        <label>대출 기간</label>
+        <div class="input-wrap">
+          <input type="number" id="months" placeholder="12" min="1" max="600">
+          <span class="unit">개월</span>
+        </div>
+      </div>
+
+      <!-- 금리 -->
+      <div class="field">
+        <label>연 금리</label>
+        <div class="input-wrap">
+          <input type="number" id="rate" placeholder="3.50" step="0.01" min="0.01">
+          <span class="unit">%</span>
+        </div>
+      </div>
+
+      <button class="calc-btn" onclick="calculate()">계산하기</button>
+    </div>
+
+    <!-- Result Panel -->
+    <div id="result-panel">
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="5" width="20" height="14" rx="2"/>
+          <path d="M2 10h20M7 15h2M13 15h4"/>
+        </svg>
+        <p>대출 조건을 입력하고<br>계산하기를 눌러주세요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentMethod = 'equal';
+
+function setMethod(m) {
+  currentMethod = m;
+  document.getElementById('btn-equal').classList.toggle('active', m === 'equal');
+  document.getElementById('btn-bullet').classList.toggle('active', m === 'bullet');
+}
+
+function fmtWon(n) {
+  return Math.round(n).toLocaleString('ko-KR');
+}
+
+function calculate() {
+  const P = parseFloat(document.getElementById('principal').value);
+  const N = parseInt(document.getElementById('months').value);
+  const annualRate = parseFloat(document.getElementById('rate').value);
+
+  if (!P || !N || !annualRate || P <= 0 || N <= 0 || annualRate <= 0) {
+    alert('모든 항목을 올바르게 입력해주세요.');
+    return;
+  }
+
+  const r = annualRate / 100 / 12; // 월 이자율
+
+  let rows = [];
+  let totalInterest = 0;
+
+  if (currentMethod === 'equal') {
+    // 원리금균등상환: 매월 동일 납부액
+    // 월납부액 = P * r(1+r)^N / ((1+r)^N - 1)
+    const payment = (r === 0) ? P / N : P * r * Math.pow(1 + r, N) / (Math.pow(1 + r, N) - 1);
+    let balance = P;
+
+    for (let i = 1; i <= N; i++) {
+      const interest = balance * r;
+      const principal = payment - interest;
+      balance = Math.max(0, balance - principal);
+      totalInterest += interest;
+
+      rows.push({
+        month: i,
+        payment: payment,
+        principal: principal,
+        interest: interest,
+        balance: balance,
+      });
+    }
+
+    renderResult(rows, P, totalInterest, payment, 'equal');
+
+  } else {
+    // 원금일시상환: 매월 이자만 납부, 만기에 원금 일시 상환
+    const monthlyInterest = P * r;
+    totalInterest = monthlyInterest * N;
+
+    for (let i = 1; i <= N; i++) {
+      const isLast = (i === N);
+      rows.push({
+        month: i,
+        interest: monthlyInterest,
+        principal: isLast ? P : 0,
+        payment: isLast ? (P + monthlyInterest) : monthlyInterest,
+        balance: isLast ? 0 : P,
+      });
+    }
+
+    renderResult(rows, P, totalInterest, monthlyInterest, 'bullet');
+  }
+}
+
+function renderResult(rows, P, totalInterest, regularPayment, method) {
+  const totalRepay = P + totalInterest;
+  const principalRatio = (P / totalRepay * 100).toFixed(1);
+  const interestRatio = (totalInterest / totalRepay * 100).toFixed(1);
+
+  const methodLabel = method === 'equal' ? '원리금균등상환' : '원금일시상환';
+  const methodDesc  = method === 'equal' ? '매월 동일 금액 납부' : '매월 이자만 납부, 만기 원금 일시 상환';
+
+  let tableHeader, rowsHtml;
+
+  if (method === 'equal') {
+    tableHeader = `
+      <div class="table-header-row equal">
+        <div class="th">회차</div>
+        <div class="th">월 납부액</div>
+        <div class="th">원금</div>
+        <div class="th">이자</div>
+        <div class="th">잔여 원금</div>
+      </div>`;
+    rowsHtml = rows.map((r, i) => `
+      <div class="table-row equal" style="animation-delay:${Math.min(i*0.02, 0.6)}s">
+        <div class="td">${r.month}</div>
+        <div class="td total">${fmtWon(r.payment)}</div>
+        <div class="td principal">${fmtWon(r.principal)}</div>
+        <div class="td interest">${fmtWon(r.interest)}</div>
+        <div class="td remaining">${fmtWon(r.balance)}</div>
+      </div>`).join('');
+  } else {
+    tableHeader = `
+      <div class="table-header-row bullet">
+        <div class="th">회차</div>
+        <div class="th">월 납부액</div>
+        <div class="th">원금</div>
+        <div class="th">이자</div>
+      </div>`;
+    rowsHtml = rows.map((r, i) => `
+      <div class="table-row bullet" style="animation-delay:${Math.min(i*0.02, 0.6)}s">
+        <div class="td">${r.month}</div>
+        <div class="td total">${fmtWon(r.payment)}</div>
+        <div class="td principal">${fmtWon(r.principal)}</div>
+        <div class="td interest">${fmtWon(r.interest)}</div>
+      </div>`).join('');
+  }
+
+  document.getElementById('result-panel').innerHTML = `
+    <div class="result-header">
+      <div class="panel-title" style="margin-bottom:0">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        상환 계획
+      </div>
+      <span class="method-label">${methodLabel}</span>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="summary-card-label">대출 원금</div>
+        <div class="summary-card-value">${fmtWon(P)}</div>
+        <div class="summary-card-sub">원</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-card-label">총 이자</div>
+        <div class="summary-card-value" style="color:var(--warning)">${fmtWon(totalInterest)}</div>
+        <div class="summary-card-sub">원 (원금 대비 ${(totalInterest/P*100).toFixed(2)}%)</div>
+      </div>
+      <div class="summary-card accent-card">
+        <div class="summary-card-label">총 상환액</div>
+        <div class="summary-card-value">${fmtWon(totalRepay)}</div>
+        <div class="summary-card-sub">원</div>
+      </div>
+    </div>
+
+    <!-- Ratio bar -->
+    <div class="panel" style="padding:16px 20px; margin-bottom:16px; border-radius:12px;">
+      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:6px;">
+        <span>원금 <span style="color:var(--accent); font-family:var(--mono)">${principalRatio}%</span></span>
+        <span>이자 <span style="color:var(--warning); font-family:var(--mono)">${interestRatio}%</span></span>
+      </div>
+      <div class="ratio-bar">
+        <div class="ratio-bar-principal" style="width:${principalRatio}%"></div>
+        <div class="ratio-bar-interest" style="width:${interestRatio}%"></div>
+      </div>
+      <div style="margin-top:10px; font-size:11px; color:var(--text-dim);">${methodDesc}</div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <div class="table-container">
+        ${tableHeader}
+        <div class="table-body">
+          ${rowsHtml}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// Enter key support
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') calculate();
+});
+</script>
+</body>
+</html>
